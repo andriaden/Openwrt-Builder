@@ -115,7 +115,17 @@ jobs:
       - name: Creating Package Artifact
         run: |
           mkdir -p ./artifact
-          cp -rf ./ULO-Builder/out/${{ inputs.devices }}/* ./artifact/
+          ls -la ./ULO-Builder/out/ || true
+          if [ -d "./ULO-Builder/out/${{ inputs.devices }}" ]; then
+            cp -rf ./ULO-Builder/out/${{ inputs.devices }}/* ./artifact/
+          elif [ -d "./ULO-Builder/out" ]; then
+            find ./ULO-Builder/out -maxdepth 2 -type f -exec cp -v {} ./artifact/ \;
+          fi
+          if [ -z "$(ls -A ./artifact)" ]; then
+            find . -maxdepth 4 -type f \( -name "*.img*" -o -name "*.tar.gz" \) -exec cp -v {} ./artifact/ \;
+          fi
+          ls -lh ./artifact/
+          test -n "$(ls -A ./artifact)" || { echo "ERROR: No firmware output found in ULO-Builder/out"; exit 1; }
           
       - name: Delivering Package
         uses: actions/upload-artifact@v4
