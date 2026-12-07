@@ -105,27 +105,42 @@ jobs:
           echo "Rootfs Size: 1024M"
           echo "OpenWrt Version: ${{ inputs.version }}"
           
-      - name: Building OpenWrt
+      - name: Building OpenWrt Rootfs
         run: |
           chmod +x build
           chmod +x image-builder
           chmod +x ulo-builder
-          echo -e "2\n4" | ./build
-          
+          ./image-builder
+          ls -lh ./ULO-Builder/rootfs/
+
+      - name: Download DBAI Kernel and Package ULO Image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ./ULO-Builder/core/kernel /tmp/dbai-kernel
+          gh release download kernel_dbai -R armarchindo/kernel -p "${{ env.KERNEL_VERSION || '6.1.66-DBAI' }}.tar.gz" -D /tmp/dbai-kernel --clobber || \
+            gh release download kernel_dbai -R armarchindo/kernel -p "6.1.66-DBAI.tar.gz" -D /tmp/dbai-kernel --clobber
+          tar -xzf /tmp/dbai-kernel/*.tar.gz -C ./ULO-Builder/core/kernel/
+          # Ensure kernel folder is directly under ./ULO-Builder/core/kernel/<KERNEL>
+          if [ ! -d "./ULO-Builder/core/kernel/6.1.66-DBAI" ] && [ -n "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI')" ]; then
+            mv "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI' | head -n1)" ./ULO-Builder/core/kernel/
+          fi
+          ls -la ./ULO-Builder/core/kernel/
+          ./ulo-builder
+          ls -la ./ULO-Builder/out/ || true
+          ls -la ./ULO-Builder/out/${{ inputs.devices }}/ || true
+
       - name: Creating Package Artifact
         run: |
           mkdir -p ./artifact
-          ls -la ./ULO-Builder/out/ || true
           if [ -d "./ULO-Builder/out/${{ inputs.devices }}" ]; then
-            cp -rf ./ULO-Builder/out/${{ inputs.devices }}/* ./artifact/
-          elif [ -d "./ULO-Builder/out" ]; then
-            find ./ULO-Builder/out -maxdepth 2 -type f -exec cp -v {} ./artifact/ \;
+            cp -v ./ULO-Builder/out/${{ inputs.devices }}/*.img* ./artifact/ || true
           fi
-          if [ -z "$(ls -A ./artifact)" ]; then
-            find . -maxdepth 4 -type f \( -name "*.img*" -o -name "*.tar.gz" \) -exec cp -v {} ./artifact/ \;
+          if [ -z "$(ls -A ./artifact)" ] && [ -d "./ULO-Builder/out" ]; then
+            find ./ULO-Builder/out -type f -name "*.img*" -exec cp -v {} ./artifact/ \;
           fi
           ls -lh ./artifact/
-          test -n "$(ls -A ./artifact)" || { echo "ERROR: No firmware output found in ULO-Builder/out"; exit 1; }
+          test -n "$(ls -A ./artifact)" || { echo "ERROR: No .img* firmware found in ULO-Builder/out!"; exit 1; }
           
       - name: Delivering Package
         uses: actions/upload-artifact@v4
