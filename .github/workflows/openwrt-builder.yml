@@ -117,11 +117,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p ./ULO-Builder/core/kernel /tmp/dbai-kernel
-          gh release download kernel_dbai -R armarchindo/kernel -p "${{ env.KERNEL_VERSION || '6.1.66-DBAI' }}.tar.gz" -D /tmp/dbai-kernel --clobber || \
-            gh release download kernel_dbai -R armarchindo/kernel -p "6.1.66-DBAI.tar.gz" -D /tmp/dbai-kernel --clobber
-          tar -xzf /tmp/dbai-kernel/*.tar.gz -C ./ULO-Builder/core/kernel/
-          # Ensure kernel folder is directly under ./ULO-Builder/core/kernel/<KERNEL>
+          # Populate ULO-Repository firmware drivers first so ulo does not wipe core/kernel later
+          (cd ./ULO-Builder && sudo ./ulo -u) || true
+          mkdir -p ./ULO-Builder/core/root/lib/firmware ./ULO-Builder/core/kernel /tmp/dbai-kernel
+          gh release download kernel_dbai -R armarchindo/kernel -p "6.1.66-DBAI.tar.gz" -D /tmp/dbai-kernel --clobber
+          tar -xzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz -C ./ULO-Builder/core/kernel/
           if [ ! -d "./ULO-Builder/core/kernel/6.1.66-DBAI" ] && [ -n "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI')" ]; then
             mv "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI' | head -n1)" ./ULO-Builder/core/kernel/
           fi
