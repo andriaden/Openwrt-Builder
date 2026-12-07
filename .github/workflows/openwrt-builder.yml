@@ -117,15 +117,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Populate ULO-Repository firmware drivers first so ulo does not wipe core/kernel later
+          # Backup built rootfs before running ulo -u (since ulo -u overwrites rootfs & kernel)
+          mkdir -p /tmp/rootfs-backup /tmp/dbai-kernel
+          cp -v ./ULO-Builder/rootfs/*.tar.gz /tmp/rootfs-backup/
           (cd ./ULO-Builder && sudo ./ulo -u) || true
-          mkdir -p ./ULO-Builder/core/root/lib/firmware ./ULO-Builder/core/kernel /tmp/dbai-kernel
+          mkdir -p ./ULO-Builder/core/root/lib/firmware ./ULO-Builder/core/kernel ./ULO-Builder/rootfs
+          cp -v /tmp/rootfs-backup/*.tar.gz ./ULO-Builder/rootfs/
           gh release download kernel_dbai -R armarchindo/kernel -p "6.1.66-DBAI.tar.gz" -D /tmp/dbai-kernel --clobber
           tar -xzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz -C ./ULO-Builder/core/kernel/
           if [ ! -d "./ULO-Builder/core/kernel/6.1.66-DBAI" ] && [ -n "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI')" ]; then
             mv "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI' | head -n1)" ./ULO-Builder/core/kernel/
           fi
-          ls -la ./ULO-Builder/core/kernel/
+          ls -la ./ULO-Builder/rootfs/ ./ULO-Builder/core/kernel/
           ./ulo-builder
           ls -la ./ULO-Builder/out/ || true
           ls -la ./ULO-Builder/out/${{ inputs.devices }}/ || true
