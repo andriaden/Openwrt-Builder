@@ -138,15 +138,15 @@ jobs:
           echo "KERNEL_VERSION=$(grep "KERNEL=" config | cut -d'=' -f2)" >> $GITHUB_ENV
 
       - name: Upload release asset
-        uses: svenstaro/upload-release-action@v2
+        uses: softprops/action-gh-release@v2
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ./artifact/*
-          tag: ${{ inputs.devices }}
-          file_glob: true
-          overwrite: true
+          tag_name: ${{ inputs.devices }}-build-${{ github.run_number }}
+          name: OpenWrt ${{ inputs.version }} for ${{ inputs.devices }} (Build #${{ github.run_number }})
+          files: ./artifact/*
+          draft: false
+          prerelease: false
           body: |
-            ##  OpenWRT Release for ${{ inputs.devices }} devices
+            ## OpenWRT Release for ${{ inputs.devices }} devices
             ULO-Builder Release from Github Workflow
             ### OpenWrt Image Information
             - Devices type : ${{ inputs.devices }}
