@@ -117,19 +117,30 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Backup built rootfs before running ulo -u (since ulo -u overwrites rootfs & kernel)
           mkdir -p /tmp/rootfs-backup /tmp/dbai-kernel
           cp -v ./ULO-Builder/rootfs/*.tar.gz /tmp/rootfs-backup/
-          (cd ./ULO-Builder && sudo ./ulo -u) || true
-          mkdir -p ./ULO-Builder/core/root/lib/firmware ./ULO-Builder/core/kernel ./ULO-Builder/rootfs
+
+          # Run ulo -u with /usr/games in PATH (for lolcat) to fetch firmware drivers
+          (cd ./ULO-Builder && sudo env "PATH=$PATH:/usr/games" ./ulo -u) || true
+
+          mkdir -p ./ULO-Builder/core/root/lib/firmware ./ULO-Builder/core/kernel/6.1.66-DBAI ./ULO-Builder/rootfs
           cp -v /tmp/rootfs-backup/*.tar.gz ./ULO-Builder/rootfs/
+
           gh release download kernel_dbai -R armarchindo/kernel -p "6.1.66-DBAI.tar.gz" -D /tmp/dbai-kernel --clobber
-          tar -xzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz -C ./ULO-Builder/core/kernel/
-          if [ ! -d "./ULO-Builder/core/kernel/6.1.66-DBAI" ] && [ -n "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI')" ]; then
-            mv "$(find ./ULO-Builder/core/kernel -maxdepth 2 -type d -name '6.1.66-DBAI' | head -n1)" ./ULO-Builder/core/kernel/
+          echo "Contents of 6.1.66-DBAI.tar.gz:"
+          tar -tzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz | head -n 15
+
+          # Extract into core/kernel; if archive has no top-level 6.1.66-DBAI dir, extract into core/kernel/6.1.66-DBAI
+          if tar -tzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz | head -n 1 | grep -q "^6\.1\.66-DBAI/"; then
+            tar -xzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz -C ./ULO-Builder/core/kernel/
+          else
+            tar -xzf /tmp/dbai-kernel/6.1.66-DBAI.tar.gz -C ./ULO-Builder/core/kernel/6.1.66-DBAI/
           fi
-          ls -la ./ULO-Builder/rootfs/ ./ULO-Builder/core/kernel/
-          ./ulo-builder
+
+          ls -la ./ULO-Builder/core/kernel/6.1.66-DBAI/
+          ROOTFS_NAME=$(basename "$(ls ./ULO-Builder/rootfs/*-armsr-armv8-generic-rootfs.tar.gz | head -n1)")
+          echo "Packaging DEVICE=${{ inputs.devices }} ROOTFS=$ROOTFS_NAME KERNEL=6.1.66-DBAI"
+          (cd ./ULO-Builder && sudo env "PATH=$PATH:/usr/games" ./ulo -m "${{ inputs.devices }}" -r "$ROOTFS_NAME" -k "6.1.66-DBAI" -s 1024)
           ls -la ./ULO-Builder/out/ || true
           ls -la ./ULO-Builder/out/${{ inputs.devices }}/ || true
 
